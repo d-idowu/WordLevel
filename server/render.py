@@ -224,7 +224,7 @@ def apply_bleeps(bleeps: list[dict], audio_in: str, filters: list, cmd: list) ->
         # Step 2: generate 1kHz sine tone for exactly `dur` seconds
         # aevalsrc always starts at t=0, so we delay it in step 3
         filters.append(
-            f"aevalsrc=sin(2*PI*1000*t):s=44100:c=stereo:d={dur}{tone_label}"
+            f"aevalsrc=0.25*sin(2*PI*1000*t):s=44100:c=stereo:d={dur}{tone_label}"
         )
 
         # Step 3: delay the tone to land at the right position
@@ -236,7 +236,7 @@ def apply_bleeps(bleeps: list[dict], audio_in: str, filters: list, cmd: list) ->
         # Step 4: mix silenced audio + delayed tone
         # duration=first keeps the length of the main (silenced) audio track
         filters.append(
-            f"{sil_label}{dly_label}amix=inputs=2:duration=first:dropout_transition=0{out_label}"
+            f"{sil_label}{dly_label}amix=inputs=2:duration=first:dropout_transition=0:normalize=0{out_label}"
         )
 
         current = out_label

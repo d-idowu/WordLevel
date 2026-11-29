@@ -39,10 +39,11 @@ def init_db():
         """)
         # Migration: add display_name column if it doesn't exist yet
         # (handles existing DBs created before this column was added)
-        try:
-            conn.execute("ALTER TABLE jobs ADD COLUMN display_name TEXT")
-        except Exception:
-            pass  # column already exists
+        for col in ("display_name", "state_json", "meta_json"):
+            try:
+                conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
+            except Exception:
+                pass  # column already exists
         conn.commit()
 
 
@@ -63,6 +64,20 @@ def upsert_job(job_id: str, **fields):
         conn.commit()
 
 
+def _decode(d: dict) -> dict:
+    d["words"] = json.loads(d.pop("words_json") or "null")
+    d["edl"]   = json.loads(d.pop("edl_json")   or "null")
+    d["state"] = json.loads(d.pop("state_json", None) or "null")
+    d["meta"]  = json.loads(d.pop("meta_json", None)  or "null")
+    return d
+
+
+def delete_job(job_id: str):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM jobs WHERE job_id = ?", (job_id,))
+        conn.commit()
+
+
 def load_job(job_id: str) -> dict | None:
     """Return a job as a plain dict, or None if not found."""
     with get_conn() as conn:
@@ -70,9 +85,7 @@ def load_job(job_id: str) -> dict | None:
         if not row:
             return None
         d = dict(row)
-        d["words"]  = json.loads(d.pop("words_json") or "null")
-        d["edl"]    = json.loads(d.pop("edl_json")   or "null")
-        return d
+        return _decode(d)
 
 
 def load_all_jobs() -> list[dict]:
@@ -84,7 +97,5 @@ def load_all_jobs() -> list[dict]:
         result = []
         for row in rows:
             d = dict(row)
-            d["words"] = json.loads(d.pop("words_json") or "null")
-            d["edl"]   = json.loads(d.pop("edl_json")   or "null")
-            result.append(d)
+            result.append(_decode(d))
         return result

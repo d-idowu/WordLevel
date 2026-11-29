@@ -1,248 +1,96 @@
-# Sequence Auto Editor — Project Context
-*Last updated: this session*
+# WordLevel — project context
 
 ## What this is
-Self-hosted AI video editor proof-of-concept for the larger Sequence editor.
-Drop in video → AI transcribes → user marks cuts/bleeps/mutes → cleaned video exported.
+Self-hosted transcript-based video editor. Import video → Deepgram transcribes →
+edit by text / timeline → preview live → render MP4 or export a sequence to an NLE.
 
-## Stack
-- **Backend**: Python + FastAPI (`server/main.py`)
-- **Transcription**: Deepgram nova-2 (`server/transcribe.py`)
-- **Rendering**: ffmpeg via subprocess (`server/render.py`)
-- **Persistence**: SQLite via `server/db.py` — survives server restarts
-- **Frontend**: Vanilla HTML/CSS/JS — no framework (`client/`)
-- **Run server**: `uvicorn main:app --reload --port 8000` from `server/`
-- **Run frontend**: open `client/index.html` directly or `python -m http.server 3000`
-- **Platform**: Windows (ffmpeg gyan.dev build v8.1.1)
-- **Transcription key**: `export DEEPGRAM_API_KEY="your_key"` ($200 free credits)
+## Running
+- `uvicorn main:app --reload --port 8000` from `server/`, then open http://localhost:8000.
+  The server serves `client/` itself; there is no separate frontend server or build step.
+- Needs `ffmpeg`/`ffprobe` on PATH and `DEEPGRAM_API_KEY` in the environment.
 
-## File map
-```
-server/
-  main.py          FastAPI routes, SQLite-backed job state, background tasks
-  transcribe.py    ffmpeg audio extract → Deepgram nova-2 → EDL generation
-  render.py        build_keep_segments, apply_mutes, apply_bleeps, audio chain
-  db.py            SQLite helpers: init_db, upsert_job, load_job, load_all_jobs
-  sequence.db      SQLite database file (auto-created on first run)
-  requirements.txt fastapi, uvicorn, python-multipart, pydantic
+## API
+- `POST /upload`                 save video, start transcription, return `job_id`
+- `GET  /status/{id}`            uploaded / transcribing / ready / rendering / rendered / error
+- `GET  /sessions`               all projects (including ones still processing or failed)
+- `PATCH /sessions/{id}`         rename · `DELETE /sessions/{id}` delete project + files
+- `GET  /project/{id}`           `{ words, meta, state, media_path, display_name }` for the editor
+- `PUT  /project/{id}/state`     save the edit document (autosaved, debounced)
+- `GET  /video/{id}`             original media for the `<video>` element
+- `GET  /peaks/{id}`             waveform peaks, 50/s, cached as `uploads/{id}_peaks.json`
+- `GET  /thumbs/{id}`            filmstrip sprite (N frames of 106×60), cached as `uploads/{id}_thumbs.jpg`
+- `GET  /ai/status`               is a local model (Ollama) reachable and downloaded?
+- `POST /project/{id}/ai-fillers` `{ model, candidates, checked, fillers }` (word indices)
+- `POST /render`                 `{ job_id, operations, audio, output_filename }`
+- `GET  /download/{id}`          rendered MP4
 
-client/
-  index.html       Upload/landing page, drag-drop, recent sessions panel
-  editor.html      Main editor UI shell
-  editor.js        All editor logic, state management, export, keyboard shortcuts
-  timeline.js      WaveSurfer waveform, playback, regions, free cuts
-  style.css        Shared styles
-```
+SQLite `jobs` columns: job_id, status, filename, display_name, video_path, words_json,
+edl_json (legacy), state_json (edit document), meta_json (ffprobe result), error, timestamps.
 
-## API endpoints
-- `POST /upload`                  receive video, start transcription bg task, return job_id
-- `GET  /status/{job_id}`         poll: uploaded / transcribing / ready / rendering / rendered / error
-- `GET  /transcript/{job_id}`     return { words, edl, display_name } once ready
-- `POST /render`                  accept { job_id, operations, audio, output_filename }, start render bg task
-- `GET  /download/{job_id}`       return finished mp4 using output_filename or display_name
-- `GET  /video/{job_id}`          stream original video to <video> element for preview
-- `GET  /audio/{job_id}`          extract + cache 64k mono mp3 for WaveSurfer waveform
-- `GET  /sessions`                return list of resumable sessions (ready/rendered, video still on disk)
-- `PATCH /sessions/{job_id}`      rename a session's display_name — persists to SQLite
-- `DELETE /sessions/{job_id}`     delete session from SQLite + hot cache + disk files
+## The edit model (client/js/derive.js)
+The saved edit document stores intent, not cuts:
 
-## SQLite schema (db.py)
-```sql
-CREATE TABLE jobs (
-    job_id        TEXT PRIMARY KEY,
-    status        TEXT NOT NULL DEFAULT 'uploaded',
-    filename      TEXT,           -- original upload filename, never changes
-    display_name  TEXT,           -- user-editable name shown in UI
-    video_path    TEXT,
-    words_json    TEXT,
-    edl_json      TEXT,
-    error         TEXT,
-    created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
-)
-```
-- `display_name` column added via ALTER TABLE migration on startup (safe for existing DBs)
-- `filename` = original upload name, never mutated
-- `display_name` = user-facing name; falls back to `filename` if null
-
-## JS state shape (editor.js)
 ```js
-state = {
-  words: [],          // [{ word, start, end, confidence, is_filler }]
-  operations: [],     // [{ id, type, start, end, enabled }]
-  displayName: '',    // pre-filled from API display_name, used for export filename
-  activeFilter: 'all',
-  searchQuery: '',
-  targetLufs: -14,
-  ctxWord: null,
-  history: [],        // undo stack, max 50
-  future:  [],        // redo stack (Cmd+Shift+Z / Ctrl+Y)
+{
+  wordState:   { [wordIndex]: 'cut' | 'keep' | 'bleep' | 'mute' },  // explicit overrides
+  rangeCuts:   [{ id, start, end }],                                // timeline range cuts
+  keepSilence: { [gapKey]: true },      // pauses exempted from pacing (key = word before the pause, -1 = head)
+  takes:       { [groupKey]: keptTakeIndex },
+  pacing:      { on, min, keep },       // tighten pauses longer than `min` down to `keep`
+  fillers:     { on, list },
+  ai:          { model, checked: [i], fillers: [i] } | null,   // local-model verdicts
+  audio:       { denoise, compress, loudnorm, lufs },
 }
 ```
 
-## Operation types
-- `cut_silence`  auto-detected silence gap (from Deepgram EDL)
-- `cut_filler`   auto-detected filler word (from EDL)
-- `cut_manual`   user manually cut a word via context menu or Delete key
-- `bleep`        overlay 1kHz sine tone (audio stays, tone replaces it)
-- `mute`         silence audio window completely (no tone)
-- `free_cut`     raw timeline cut drawn by user on waveform, no word mapping
+`derive(words, edit, duration, groups)` turns that into per-word status, coloured cut
+`pieces` (for the timeline), merged `cuts`, `keeps` (with edited-time offsets), bleep/mute
+ranges and stats. Order of precedence for a word: range cut > explicit override >
+rejected retake > filler rule > keep.
 
-## render.py logic
-1. Separate ops: cuts (cut_silence, cut_filler, cut_manual, free_cut) / bleeps / mutes
-2. build_keep_segments(cuts) → list of (start, end) to keep
-3. remap_ops() → re-map bleep/mute timestamps to new timeline after cuts applied
-4. Trim + concat segments via filter_complex
-5. apply_mutes → chain of `volume=enable='between(t\,t0\,t1)':volume=0` per mute
-6. apply_bleeps → silence window + aevalsrc 1kHz tone + adelay to position + amix
-7. Audio chain: afftdn → acompressor → loudnorm
-8. Output: libx264 fast crf18, aac 192k, faststart
+Pacing works on the stretch between two kept words: the cut words inside it are removed,
+and if the silence left over is ≥ `pacing.min` the whole stretch is cut down to `pacing.keep`.
 
-## Session persistence
-- **Server side**: SQLite (`sequence.db`) stores job metadata, words JSON, EDL JSON.
-  - `db.py` — init_db(), upsert_job(), load_job(), load_all_jobs()
-  - On startup, main.py calls `init_db()` then restores all valid jobs into the hot `jobs` dict
-  - Jobs whose video file no longer exists on disk are skipped
-- **Client side**: `state.operations` saved to `localStorage` keyed by `seq_ops_{job_id}`
-  - Saved on every addOperation / removeOperation / toggleSilence / autoClean
-  - Restored on editor load with a dismissable "Session restored" banner
-  - "Start fresh" button clears localStorage and reloads from server EDL
+Everything downstream reads `derived()` from `store.js` (memoised): the transcript, the
+timeline, the player, the stats, the render payload and the NLE exports.
 
-## Sessions panel (index.html)
-- Fetches `GET /sessions` on page load; hidden if server offline or no sessions
-- Shows below the drop zone and feature pills
-- Each session card shows:
-  - File icon, display_name, relative timestamp ("2h ago"), status dot (purple=ready, teal=exported)
-  - **Inline rename**: click the name or the pencil icon → text input appears in place
-    - Commits on blur or Enter, cancels on Escape
-    - Once user edits the field it won't be auto-overwritten on re-open
-    - PATCHes `/sessions/{job_id}` to persist to SQLite
-  - **Resume button**: links to `editor.html?job={job_id}`
-  - **Delete button**: two-step confirm (card turns red, shows "Delete? / Yes / Cancel")
-    - On confirm: DELETEs from server (SQLite + disk files) and removes card from DOM
+## Contextual fillers (server/fillers_ai.py)
+Only *ambiguous* words ("like", "so", "right", "you know"…) are sent to the model, each
+with ±9 words of context and the target in [[brackets]], 20 per request, answered as
+schema-constrained JSON. `edit.ai.checked` lists the words the model ruled on; for those,
+its verdict replaces the word list in `derive()`. Words it did not answer for fall back to
+the list. Unambiguous hesitations (um, uh) never go to the model.
 
-## Export panel (editor.html / editor.js)
-- Output filename field added between summary and format selector
-- Pre-filled with `state.displayName` (stripped of extension) when panel opens
-- Once user manually edits the field, auto-fill stops (tracked via `data-user-edited`)
-- `output_filename` sent in render payload as `stem + '.mp4'`
-- Server uses `output_filename` as the download filename; falls back to display_name then filename
+## Retakes (client/js/retakes.js)
+Splits the transcript into phrases (pause ≥ 0.45 s, sentence punctuation, or a mid-phrase
+restart), then links a phrase to one of the next two when they open with the same words or
+share most of their words. Chains of links become take groups. Detection only — cutting
+happens when the user picks a take (`chooseTake`) or uses "Keep last takes".
 
-## Keyboard shortcuts (editor.js)
-- `Delete` / `Backspace`          cut the word currently under the playhead
-- `Cmd+Z` / `Ctrl+Z`              undo (pops history stack)
-- `Cmd+Shift+Z` / `Ctrl+Y`        redo — uses `e.key.toLowerCase()` so Shift+Z works cross-browser
-- `Space`                         play / pause (timeline.js)
-- `← →`                           seek ±5s (timeline.js)
+## Playback (client/js/player.js)
+One `<video>` plays the source. A requestAnimationFrame loop runs while playing:
+in Program mode it seeks past each cut as the playhead reaches it, mutes the element inside
+mute/bleep ranges and gates a 1 kHz Web Audio tone for bleeps. `onTime(fn)` is how the
+timecode, playhead and transcript highlight follow along without re-rendering.
+Reverse shuttle (J) is stepped seeking, so it is silent.
 
-## Undo / Redo buttons (editor.html + editor.js)
-- Two buttons added to topbar between the stats strip and "Revert all":
-  - **Undo** (← arrow icon) — `onclick="undo()"`, `id="undoBtn"`
-  - **Redo** (→ arrow icon) — `onclick="redo()"`, `id="redoBtn"`
-- Both start `disabled`; `updateUndoRedoBtns()` called after every state mutation
-  to enable/disable based on `state.history.length` / `state.future.length`
-- `window.undo` and `window.redo` explicitly exported so `onclick` attributes resolve
-- `.btn:disabled { opacity: 0.38; cursor: not-allowed; pointer-events: none; }` added to style.css
+## Rendering (server/render.py)
+The client sends merged cuts as `free_cut` operations plus `bleep` and `mute` ranges.
+render.py trims and concats the kept segments, remaps bleeps/mutes onto the new timeline,
+then runs afftdn → acompressor → loudnorm, and encodes H.264 / AAC.
 
-## Loudnorm LUFS buttons greyed out when toggle is off (editor.js)
-- On DOMContentLoaded, `opt-loud` checkbox change event syncs opacity + pointer-events
-  of `#lufsOptions` — greyed when unchecked, full opacity when checked
+## UI conventions
+- Styling lives in `client/css/app.css`; colours are CSS variables at the top. Cut causes
+  have fixed colours shared by the transcript, timeline and inspector
+  (pause blue, filler amber, retake violet, manual red, bleep teal, mute grey).
+- Components are htm tagged templates (`html\`...\``), no JSX.
+- State changes go through `commit()` in store.js so they are undoable and autosaved.
 
-## Word token behaviour
-**Left click** on word → seeks video/waveform to that word's timestamp
-**Right click** → context menu (cut / bleep / mute / cut-all-similar / restore)
-
-## Context menu actions
-- `cut`              add cut_manual op at word timestamps
-- `bleep`            add bleep op
-- `mute`             add mute op
-- `cut-all-similar`  cut_manual every word matching this text
-- `restore`          remove all ops overlapping this word's timestamps
-
-## Timeline (timeline.js) — WaveSurfer 6.6.4 + Regions plugin
-### Smooth cursor architecture
-The cursor is driven by `requestAnimationFrame` at 60fps, NOT by `timeupdate`.
-
-- `timeupdate` (~4Hz) only re-anchors two variables: `anchorVideoTime` and `anchorWallTime`
-- RAF loop interpolates forward: `interpolated = anchorVideoTime + (performance.now() - anchorWallTime) / 1000 * playbackRate`
-- `setCursorTo(t)` calls `ws.seekTo()` with `programmaticSeek = true` to block the feedback loop
-- On `play`: RAF starts, anchor set from `videoEl.currentTime`
-- On `pause` / `seeked`: RAF stops, cursor snapped to exact position via `setCursorTo()`
-- On speed change (`setSpeed`): anchor re-set so interpolation uses new rate immediately
-
-### Other timeline behaviour
-- WaveSurfer backend: `MediaElement` (not WebAudio) — no independent audio engine
-- Volume always 0 — video element handles all audio
-- `ws.play()` never called — cursor driven entirely by RAF
-- `programmaticSeek` flag set true before every `ws.seekTo()` call we make,
-  false immediately after — blocks the `seek` event handler from bouncing `videoEl.currentTime`
-- `userSeeking` flag set on waveform mousedown (400ms window) — allows human scrub → video seek
-- Op regions: `resize=true`, `drag=false` — drag edges to adjust cut timing
-- Free-draw: `dragSelection` enabled — drag empty area to create `free_cut` region
-  - Right-click free-cut region to delete it
-  - Free cuts included in render payload merged with word ops
-  - Words overlapping free-cut zone get `.in-free-cut` tint (informational only)
-- Speed buttons: 0.5× 0.75× 1× 1.5× 2× → sets `videoEl.playbackRate` + re-anchors interpolation
-
-## CSS design tokens
-```
---purple #534AB7 / --purple-lt #EEEDFE / --purple-mid #AFA9EC
---amber  #BA7517 / --amber-lt  #FAEEDA
---red    #A32D2D / --red-lt    #FCEBEB
---blue   #185FA5 / --blue-lt   #E6F1FB
---teal   #0F6E56 / --teal-lt   #E1F5EE
---bg #F9F8F6 / --bg-2 #FFFFFF
---text #1C1C1A / --text-2 #5F5E5A / --text-3 #888780
---font: DM Sans / --mono: DM Mono / --topbar-h: 48px
-```
-
-## Word token colours
-- `.word.filler`      amber — auto-detected filler, not yet actioned
-- `.word.cut`         red + strikethrough — will be removed
-- `.word.bleep`       purple italic — [bleep] tone overlay
-- `.word.mute`        grey italic — [mute] silent
-- `.word.playing`     purple solid — currently playing in preview
-- `.word.in-free-cut` faint red tint — falls within a free-draw cut zone (informational)
-
-## Known bugs
-- Go-to-start button doesn't work (ws.seekTo(0) WaveSurfer 6 no-op bug)
-- Timeline cursor slightly leads real position during buffering stalls (interpolation
-  runs ahead of actual decode). Corrects automatically on next timeupdate tick.
-
-## Fixed bugs (all sessions)
-- **Cursor jumping every ~250ms**: timeupdate-driven ws.seekTo() caused visible hops.
-  Fixed with RAF interpolation loop — cursor now moves at 60fps between timeupdate anchors.
-- **Feedback loop / cursor snapping back**: ws.seekTo() fired WaveSurfer 'seek' event
-  which reset videoEl.currentTime. Fixed with `programmaticSeek` flag.
-- **No sound during playback**: WebAudio backend ran independent audio engine fighting
-  the video element. Fixed by switching to MediaElement backend + removing ws.play() calls.
-- **Redo shortcut broken**: `e.key === 'z'` failed when Shift held (browsers fire 'Z') → `.toLowerCase()`
-- **Undo/Redo buttons missing**: added to topbar with disabled state management via `updateUndoRedoBtns()`
-- **window.undo/redo not exported**: `onclick` attributes in HTML silently failed → added `window.undo = undo` etc.
-- **LUFS buttons not greyed when loudnorm off**: added toggle listener on DOMContentLoaded
-- **Save not persisting filler tag toggles**: `persistOps()` was missing from `setupFillerTags`
-- **Op id NaN corruption**: `Math.max(...ids)` with NaN → fixed with `.filter(Number.isFinite)`
-- **Auto-clean didn't update waveform**: `timeline.refresh()` was missing from `autoClean()`
-- **Sessions panel missing from index.html**: rebuilt fetch + render
-- **No way to rename sessions**: inline rename on cards → PATCHes SQLite
-- **No way to delete sessions**: two-step confirm delete → DELETEs SQLite + disk
-- **Export filename not customisable**: filename input in export panel, pre-filled from display_name
-- **display_name column missing from DB**: ALTER TABLE migration on startup
-
-## Backlog (priority order)
-1. AI-contextual filler detection (send transcript to Claude, get per-word filler confidence)
-2. "Bleep all / Mute all similar" in context menu
-3. Threshold slider for silence detection (re-runs EDL with new min_silence value)
-4. Dual-mode timeline: switch between Original and Edited preview
-5. Add icons to represent fillers, silences, free cuts and bleeps in the waveform legend
-6. Audio processing stats display (LUFS before/after via ffmpeg ebur128)
-7. Export EDL / Premiere XML
-8. "Tighten cuts" — compress silence to 0.2s instead of removing entirely
-9. Batch processing multiple videos
-10. Fix go-to-start button (ws.seekTo(0) no-op in WaveSurfer 6)
-
-## How to start a new session efficiently
-1. Upload latest .rar of the project
-2. Paste this CONTEXT.md into your first message
-3. Say which files are being touched — Claude reads only those
-4. Claude will not re-read files that haven't changed
+## Backlog
+1. Tune the filler prompt and default model against real recordings (only the plumbing
+   has been tested so far, not a real model's judgement).
+2. Speaker labels (Deepgram diarization) in the transcript.
+3. Captions: burn-in and .srt export from the edited timing.
+4. Render progress from ffmpeg instead of an indeterminate bar.
+5. Ripple view: collapse cuts on the timeline to see the edited sequence.
+6. Batch processing.

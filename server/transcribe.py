@@ -105,6 +105,7 @@ def parse_words(dg_response: dict) -> list[dict]:
     for w in alternatives[0].get("words", []):
         words.append({
             "word": w.get("word", "").strip(),
+            "text": (w.get("punctuated_word") or w.get("word", "")).strip(),
             "start": round(w.get("start", 0), 3),
             "end": round(w.get("end", 0), 3),
             "confidence": round(w.get("confidence", 1.0), 3),
