@@ -256,10 +256,11 @@ export async function runAiFillers() {
   const { project } = state;
   const result = await api.aiFillers(project.id);
   if (state.project?.id !== project.id) return result;
-  commit(e => ({ ...e, ai: { model: result.model, checked: result.checked, fillers: result.fillers } }));
+  commit(e => ({ ...e, ai: { model: result.model, level: e.ai?.level || 'medium', items: result.items } }));
   return result;
 }
 export const clearAiFillers = () => commit(e => ({ ...e, ai: null }));
+export const setAiLevel = level => commit(e => (e.ai ? { ...e, ai: { ...e.ai, level } } : e));
 
 export function toggleFiller(word) {
   const w = norm(word);

@@ -147,7 +147,10 @@ export function Transcript() {
     else if (d.filler[i]) cls += ' filler';
     if (d.take[i] >= 0) cls += ' tk';
     if (hitSet.has(i)) cls += ' hit';
-    return [html`<span class=${cls} data-i=${i}>${w.text || w.word}</span>`, ' ', gapChip(i)];
+    const conf = d.aiConf.get(i);
+    if (conf != null) cls += ' ai';
+    const tip = conf != null ? `AI: ${conf}% likely a filler` : undefined;
+    return [html`<span class=${cls} data-i=${i} title=${tip}>${w.text || w.word}</span>`, ' ', gapChip(i)];
   };
 
   return html`<div class="transcript">

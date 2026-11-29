@@ -61,7 +61,10 @@ This runs on a local open-source model through [Ollama](https://ollama.com); not
 ollama pull llama3.2
 ```
 
-Then use **Check in context** under *Remove filler words* in the inspector. To use a different
+Then use **Scan with AI** under *Remove filler words* in the inspector. The model first scans the
+transcript for filler words and phrases, then rates each occurrence from 0 to 100 in context.
+You choose how confident it must be before a word is cut (High, Medium or Low); hover a word
+in the transcript to see its rating. To use a different
 model, set `WORDLEVEL_LLM_MODEL` (and `OLLAMA_HOST` if Ollama is not on `localhost:11434`)
 before starting the server.
 
@@ -73,6 +76,9 @@ server/
   transcribe.py    ffmpeg audio extract → Deepgram → word list
   render.py        ffmpeg cut / mute / bleep / audio chain
   fillers_ai.py    contextual filler detection via a local Ollama model
+  filler_rules.py  grammar rules that settle the clear filler cases without the model
+  filler_examples.py  worked examples per filler word, shown to the model
+  eval/            labelled test sentences and the script that scores the model on them
   db.py            SQLite helpers
 client/
   index.html

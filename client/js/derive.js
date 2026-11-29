@@ -14,9 +14,12 @@ export const DEFAULT_EDIT = {
   takes: {},          // retake group key -> index of the take to keep
   pacing: { on: true, min: 0.8, keep: 0.25 },
   fillers: { on: true, list: ['um', 'uh', 'uhm', 'erm', 'hmm', 'mhm'] },
-  ai: null,           // { model, checked: [word indices], fillers: [word indices] } from the local model
+  ai: null,           // { model, level, items: [{ indices, confidence }] } from the local model
   audio: { denoise: true, compress: true, loudnorm: true, lufs: -14 },
 };
+
+/** Minimum model confidence (0-100) for a word to count as a filler, per threshold setting. */
+export const AI_LEVELS = { high: 70, medium: 55, low: 35 };
 
 export const SUGGESTED_FILLERS = ['like', 'you know', 'i mean', 'basically', 'literally', 'actually', 'sort of', 'kind of'];
 
@@ -61,10 +64,18 @@ export function derive(words, edit, duration, groups) {
   if (!duration) duration = N ? words[N - 1].end + 0.5 : 0;
   const { pacing, fillers, rangeCuts } = edit;
   const filler = fillerFlags(words, fillers.list);
-  // Where the local model ruled on a word in context, its verdict replaces the word list's.
-  if (edit.ai) {
-    for (const i of edit.ai.checked) if (i < N) filler[i] = 0;
-    for (const i of edit.ai.fillers) if (i < N) filler[i] = 1;
+  // Where the local model rated a word in context, its rating (against the
+  // chosen confidence threshold) replaces the word list's verdict.
+  const aiConf = new Map();
+  if (edit.ai?.items) {
+    const min = AI_LEVELS[edit.ai.level] ?? AI_LEVELS.medium;
+    for (const it of edit.ai.items) {
+      for (const i of it.indices) {
+        if (i >= N) continue;
+        aiConf.set(i, it.confidence);
+        filler[i] = it.confidence >= min ? 1 : 0;
+      }
+    }
   }
 
   // Which retake group each word belongs to, and whether its take was rejected.
@@ -184,7 +195,7 @@ export function derive(words, edit, duration, groups) {
   };
 
   return {
-    duration, status, reason, base, filler, take, pieces, cuts, keeps, gaps,
+    duration, status, reason, base, filler, aiConf, take, pieces, cuts, keeps, gaps,
     bleeps: runs('bleep'), mutes: runs('mute'),
     edited: offset, stats,
   };

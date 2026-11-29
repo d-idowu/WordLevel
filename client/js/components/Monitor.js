@@ -1,6 +1,6 @@
 import { html, useEffect, useRef, useState } from '../lib.js';
-import { useStore, useDerived, get, setUi, setPacing, setFillers, setAudio, toggleFiller, runAiFillers, clearAiFillers } from '../store.js';
-import { SUGGESTED_FILLERS, toEdited, norm } from '../derive.js';
+import { useStore, useDerived, get, setUi, setPacing, setFillers, setAudio, toggleFiller, runAiFillers, clearAiFillers, setAiLevel } from '../store.js';
+import { SUGGESTED_FILLERS, AI_LEVELS, toEdited, norm } from '../derive.js';
 import { api } from '../api.js';
 import * as player from '../player.js';
 import { tc, dur } from '../util.js';
@@ -96,34 +96,51 @@ function Check({ label, checked, onChange, hint }) {
   </label>`;
 }
 
-/** Contextual filler detection: asks a model running on this machine. */
+/** Contextual filler detection: a local model scans for possible fillers and rates each one. */
 function AiFillers() {
   const ai = useStore(s => s.edit.ai);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);       // { error, text }
+  const items = ai?.items || [];
 
   const run = async () => {
     setBusy(true); setNote(null);
     try {
       const r = await runAiFillers();
-      if (!r.candidates) setNote({ text: 'No ambiguous words in this transcript.' });
-      else if (!r.checked.length) setNote({ error: true, text: 'The model did not return usable answers. Try a larger model.' });
+      if (!r.candidates) setNote({ text: 'The model found no possible fillers in this transcript.' });
+      else if (!r.items.length) setNote({ error: true, text: 'The model did not return usable ratings. Try a larger model.' });
     } catch (err) {
       setNote({ error: true, text: err.message });
     }
     setBusy(false);
   };
 
+  const level = ai?.level || 'medium';
+  const count = l => items.filter(it => it.confidence >= AI_LEVELS[l]).length;
+  const LABEL = { high: 'High', medium: 'Medium', low: 'Low' };
+  const TIP = {
+    high: 'Only cut what the model is very sure about (70% or more)',
+    medium: 'Cut what the model thinks is probably a filler (55% or more)',
+    low: 'Cut anything the model thinks could be a filler (35% or more). Expect some wrong cuts',
+  };
+
   return html`<div class="ai">
     <div class="ai-row">
       <button class="btn sm" disabled=${busy} onClick=${run}
-        title="Ask a local model whether words such as “like” and “so” are fillers in each sentence">
-        ${busy ? 'Checking…' : ai ? 'Re-check in context' : 'Check in context'}</button>
+        title="A model on this computer scans the transcript for possible fillers and rates each one in context">
+        ${busy ? 'Scanning…' : items.length ? 'Re-scan with AI' : 'Scan with AI'}</button>
       ${ai && !busy && html`<button class="link" onClick=${clearAiFillers}>Clear</button>`}
     </div>
     ${busy && html`<div class="bar busy"><i/></div>`}
-    ${ai && !busy && html`<p class="hint">${`${ai.model} judged ${ai.checked.length} ambiguous ${ai.checked.length === 1 ? 'word' : 'words'} in context: ${ai.fillers.length} filler, ${ai.checked.length - ai.fillers.length} kept. Its verdicts override the list above for those words.`}</p>`}
-    ${!ai && !busy && !note && html`<p class="hint">Uses a model on this computer (Ollama) to tell
+    ${items.length > 0 && !busy && html`
+      <div class="field-label ai-label">Confidence needed to cut</div>
+      <div class="seg" role="radiogroup" aria-label="Confidence needed to cut">
+        ${['high', 'medium', 'low'].map(l => html`<button role="radio" aria-checked=${level === l}
+          class=${level === l ? 'on' : ''} title=${TIP[l]} onClick=${() => setAiLevel(l)}>
+          ${LABEL[l]}<em>${count(l)}</em></button>`)}
+      </div>
+      <p class="hint">${`${ai.model} rated ${items.length} possible ${items.length === 1 ? 'filler' : 'fillers'}; ${count(level)} meet this threshold. Hover a word in the transcript to see its rating.`}</p>`}
+    ${!items.length && !busy && !note && html`<p class="hint">Uses a model on this computer (Ollama) to tell
       “it was, like, huge” from “I like it”. Nothing is uploaded.</p>`}
     ${note && html`<p class=${'hint' + (note.error ? ' err' : '')}>${note.text}</p>`}
   </div>`;
