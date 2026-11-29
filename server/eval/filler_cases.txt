@@ -1,0 +1,241 @@
+# Labelled test sentences for contextual filler detection.
+#
+#   LABEL | kind | sentence with the word or phrase under test in [[double brackets]]
+#
+# LABEL  FILLER = delete it and the sentence means the same and is still grammatical.
+#        NEEDED = deleting it changes the meaning or breaks the sentence.
+# kind   a short tag for *why*, so results can be grouped to find patterns.
+#
+# Run:  python3 server/eval/filler_eval.py
+# Do not copy these into RATE_EXAMPLES (fillers_ai.py) or WORD_EXAMPLES
+# (filler_examples.py): a sentence the model has been shown as an example no
+# longer tests anything.
+
+# ── like ──────────────────────────────────────────────────────────────────────
+FILLER | mid      | The whole shoot took, [[like]], three hours longer than we planned.
+FILLER | mid      | And I was [[like]] so nervous before the first take that I forgot my lines.
+FILLER | mid      | It's [[like]], you know, the cheapest option out there right now.
+FILLER | mid      | So you just, [[like]], drag the clip down onto the timeline.
+FILLER | start    | [[Like]], I don't even know where to start with this one.
+FILLER | mid      | We had [[like]] no budget for lights at all on that project.
+FILLER | mid      | The colors came out washed out, [[like]], and nobody even noticed.
+NEEDED | verb     | I really [[like]] the way this lens handles low light.
+NEEDED | verb     | Tell me in the comments if you [[like]] this kind of video.
+NEEDED | verb     | Would you [[like]] me to send over the project file tonight?
+NEEDED | compare  | The footage looks [[like]] it was shot on a much more expensive camera.
+NEEDED | compare  | It works just [[like]] the old version, only a bit faster.
+NEEDED | compare  | You can delete words [[like]] you would in a document.
+NEEDED | compare  | It felt [[like]] forever before the render finally finished.
+NEEDED | compare  | People always ask what it's [[like]] to edit full time.
+NEEDED | example  | Use a neutral color [[like]] gray or beige for the background.
+NEEDED | quote    | And she was [[like]], there is no way that's going to work.
+
+# ── so ────────────────────────────────────────────────────────────────────────
+FILLER | start    | [[So]], um, today we're going to look at three different microphones.
+FILLER | start    | [[So]] basically what happened was the file got corrupted overnight.
+FILLER | start    | [[So]] the first thing you want to do is open the settings.
+FILLER | mid      | And [[so]], yeah, that's pretty much the whole setup.
+FILLER | end      | I didn't have time to fix it, [[so]]. Anyway, moving on to the next part.
+NEEDED | intens   | The battery life on this thing is [[so]] much better than last year.
+NEEDED | intens   | I was [[so]] happy with how the final cut turned out.
+NEEDED | cause    | The card was full, [[so]] I had to delete some old clips.
+NEEDED | cause    | Turn the gain down [[so]] the audio doesn't clip.
+NEEDED | cause    | Label every file [[so]] that you can find it later.
+NEEDED | idiom    | I don't think [[so]], but let me check the manual.
+NEEDED | idiom    | [[So]] far we've recorded about forty minutes of usable footage.
+NEEDED | idiom    | You get titles, transitions, color tools, and [[so]] on.
+
+# ── right ─────────────────────────────────────────────────────────────────────
+FILLER | tag      | So you plug it in, [[right]], and then nothing happens at all.
+FILLER | tag      | You've got your main light here, [[right]], and your fill over there.
+FILLER | tag      | Because everyone wants more views, [[right]]? So they chase the trend.
+FILLER | start    | [[Right]], so let's get into the actual review now.
+NEEDED | direction| The export button is on the [[right]] side of the screen.
+NEEDED | direction| Swipe [[right]] to see the next clip in the bin.
+NEEDED | correct  | I wasn't sure the settings were [[right]] until I saw the result.
+NEEDED | correct  | Make sure you pick the [[right]] frame rate before you start.
+NEEDED | correct  | Yes, that's [[right]], it ships with two batteries.
+NEEDED | idiom    | [[Right]] now the plugin only works on the desktop version.
+NEEDED | idiom    | You'll notice the difference [[right]] away when you put headphones on.
+NEEDED | idiom    | I took this shot [[right]] after the sun went down.
+
+# ── actually ──────────────────────────────────────────────────────────────────
+FILLER | start    | So [[actually]], um, let me just show you on the screen.
+FILLER | mid      | I [[actually]], I don't know, I kind of prefer the old design.
+FILLER | start    | And [[actually]], yeah, we should probably talk about the price.
+FILLER | mid      | It's [[actually]], like, a pretty simple thing to set up.
+NEEDED | reality  | Did you [[actually]] read the manual or just guess?
+NEEDED | reality  | I want to know what [[actually]] happened to the file.
+NEEDED | reality  | That's what they claim, not what [[actually]] ships in the box.
+
+# ── basically ─────────────────────────────────────────────────────────────────
+FILLER | start    | [[Basically]], what you want to do is keep the light soft.
+FILLER | mid      | So it's, [[basically]], a tripod with a motor on it.
+FILLER | mid      | And then you [[basically]] just hit export and wait.
+FILLER | mid      | I mean, [[basically]], yeah, it's the same camera.
+NEEDED | approx   | By the third day the battery was [[basically]] dead.
+NEEDED | approx   | With the discount the upgrade is [[basically]] free.
+NEEDED | approx   | The room was [[basically]] empty when we got there.
+
+# ── literally ─────────────────────────────────────────────────────────────────
+FILLER | emphasis | There were [[literally]], like, a million cables on the floor.
+FILLER | mid      | It [[literally]] just, um, stopped working one morning.
+FILLER | emphasis | This is [[literally]] the best purchase I've made all year.
+FILLER | emphasis | You [[literally]] cannot go wrong with either of these.
+NEEDED | literal  | Don't translate the phrase [[literally]] or it won't make sense.
+NEEDED | literal  | He meant it [[literally]], not as a figure of speech.
+NEEDED | literal  | The word [[literally]] means small room in Italian.
+
+# ── well ──────────────────────────────────────────────────────────────────────
+FILLER | start    | [[Well]], I guess that depends on what you're shooting.
+FILLER | start    | [[Well]], um, the short answer is no.
+FILLER | mid      | And, [[well]], you can see how that turned out.
+FILLER | mid      | So, [[well]], let's just try it and see.
+NEEDED | manner   | The autofocus works [[well]] even in a dark room.
+NEEDED | manner   | I hope the launch goes [[well]] for you guys.
+NEEDED | idiom    | You can record a backup track as [[well]] if you want.
+NEEDED | idiom    | It's a [[well]] known problem with this model.
+NEEDED | idiom    | The render took [[well]] over an hour on my laptop.
+NEEDED | noun     | They pulled water from a [[well]] behind the house.
+
+# ── okay ──────────────────────────────────────────────────────────────────────
+FILLER | start    | [[Okay]], so first we need to set the white balance.
+FILLER | start    | [[Okay]], um, let's move on to the audio settings.
+FILLER | start    | [[Okay]], now this next part is a little bit tricky.
+FILLER | tag      | So you open the app, [[okay]], and you go to the library.
+NEEDED | adjective| The built-in speaker is [[okay]] but you'll want headphones.
+NEEDED | adjective| It turned out [[okay]] in the end, just not great.
+NEEDED | adjective| The client said the rough cut was [[okay]] to send.
+NEEDED | question | Is it [[okay]] if I record this call for the podcast?
+
+# ── just ──────────────────────────────────────────────────────────────────────
+FILLER | mid      | I [[just]], I don't know, I feel like it's overpriced.
+FILLER | mid      | So [[just]], like, take your time with this step.
+FILLER | mid      | And it's [[just]], um, a really nice thing to have.
+FILLER | softener | I [[just]] think that, you know, it could be better.
+NEEDED | only     | It costs [[just]] twenty dollars more than the basic one.
+NEEDED | only     | You need [[just]] one cable to charge and transfer files.
+NEEDED | recent   | We [[just]] finished uploading the last episode an hour ago.
+NEEDED | recent   | I only [[just]] noticed the scratch on the lens.
+NEEDED | exactly  | That's [[just]] what I was looking for in a travel tripod.
+NEEDED | adjective| The judge gave a [[just]] and reasonable decision.
+
+# ── really ────────────────────────────────────────────────────────────────────
+FILLER | start    | So, [[really]], what we're trying to do is save time.
+FILLER | mid      | It's, [[really]], um, it's about the story.
+FILLER | start    | And [[really]], I mean, who has time for that?
+NEEDED | intens   | The screen gets [[really]] bright outdoors.
+NEEDED | intens   | That was a [[really]] long day of shooting.
+NEEDED | reality  | Did you [[really]] edit that whole thing on a phone?
+NEEDED | reality  | What [[really]] matters is how the audio sounds.
+NEEDED | degree   | I don't [[really]] understand how the licensing works.
+
+# ── honestly ──────────────────────────────────────────────────────────────────
+FILLER | start    | [[Honestly]], I didn't expect it to be this good.
+FILLER | mid      | It's, [[honestly]], a bit too heavy for travel.
+FILLER | start    | And [[honestly]], like, I'd skip the pro version.
+NEEDED | manner   | Just answer the survey [[honestly]] and you'll get the code.
+NEEDED | manner   | She spoke [[honestly]] about why the channel failed.
+NEEDED | manner   | I can't [[honestly]] say that I noticed a difference.
+
+# ── obviously ─────────────────────────────────────────────────────────────────
+FILLER | start    | [[Obviously]], you know, you need a memory card first.
+FILLER | start    | So, [[obviously]], we went with the cheaper one.
+FILLER | mid      | And then [[obviously]], um, you hit save.
+NEEDED | manner   | It wasn't [[obviously]] broken, so nobody checked it.
+NEEDED | manner   | How [[obviously]] fake does the background look to you?
+
+# ── anyway ────────────────────────────────────────────────────────────────────
+FILLER | start    | [[Anyway]], so, back to the camera settings.
+FILLER | start    | But [[anyway]], um, that's a story for another video.
+FILLER | start    | So, [[anyway]], let's take a look at the results.
+NEEDED | despite  | The forecast said rain, but we went out and filmed [[anyway]].
+NEEDED | despite  | I knew it was too expensive and I bought it [[anyway]].
+NEEDED | despite  | You don't need the adapter, but I packed it [[anyway]].
+
+# ── you know ──────────────────────────────────────────────────────────────────
+FILLER | mid      | It's one of those things that, [[you know]], takes practice.
+FILLER | mid      | And, [[you know]], the price is pretty fair for what you get.
+FILLER | mid      | We wanted it to feel, [[you know]], a little more natural.
+FILLER | end      | It gets easier over time, [[you know]].
+FILLER | start    | [[You know]], I never thought about it that way.
+NEEDED | verb     | Do [[you know]] how long the battery lasts on a full charge?
+NEEDED | verb     | Let me know if [[you know]] a better way to do this.
+NEEDED | verb     | The more [[you know]] about lighting, the easier this gets.
+NEEDED | verb     | How do [[you know]] when the file is done uploading?
+NEEDED | verb     | If [[you know]] the shortcut, it takes two seconds.
+
+# ── I mean ────────────────────────────────────────────────────────────────────
+FILLER | start    | [[I mean]], it's fine, but it's not amazing.
+FILLER | mid      | It's a lot of money, [[I mean]], for a microphone.
+FILLER | start    | And [[I mean]], um, who even uses that port anymore?
+FILLER | mid      | The design is nice, [[I mean]], it looks really clean.
+NEEDED | verb     | When I say fast, [[I mean]] under ten seconds.
+NEEDED | verb     | That's not what [[I mean]] by a clean edit.
+NEEDED | verb     | Do you see what [[I mean]] about the shadows?
+NEEDED | verb     | By budget [[I mean]] anything under five hundred dollars.
+
+# ── kind of ───────────────────────────────────────────────────────────────────
+FILLER | mid      | It [[kind of]], like, slows down when you add effects.
+FILLER | mid      | So it's, [[kind of]], um, a mix of both.
+FILLER | hedge    | I was [[kind of]] hoping they'd fix that by now.
+FILLER | hedge    | The menu is [[kind of]] confusing the first time you use it.
+NEEDED | type     | What [[kind of]] microphone are you using for this?
+NEEDED | type     | This is the [[kind of]] mistake everyone makes once.
+NEEDED | type     | Any [[kind of]] tripod will work for this shot.
+NEEDED | type     | That's a different [[kind of]] problem altogether.
+NEEDED | adjective| It was [[kind of]] you to send the files so quickly.
+
+# ── sort of ───────────────────────────────────────────────────────────────────
+FILLER | mid      | The audio [[sort of]], um, cuts out at the end.
+FILLER | hedge    | It's [[sort of]] like a diary, but for video.
+FILLER | hedge    | I [[sort of]] just figured it out as I went.
+NEEDED | type     | What [[sort of]] budget are we talking about here?
+NEEDED | type     | It's not the [[sort of]] thing you can fix in post.
+NEEDED | type     | Every [[sort of]] creator can use this feature.
+
+# ── you see ───────────────────────────────────────────────────────────────────
+FILLER | mid      | It's, [[you see]], a bit more complicated than that.
+FILLER | mid      | The problem, [[you see]], is that nobody reads the manual.
+NEEDED | verb     | When [[you see]] the red light, you're recording.
+NEEDED | verb     | Can [[you see]] the difference between the two clips?
+NEEDED | verb     | Whatever [[you see]] in the viewfinder is what gets saved.
+
+# ── I guess ───────────────────────────────────────────────────────────────────
+FILLER | mid      | It's, [[I guess]], about two years old at this point.
+FILLER | start    | [[I guess]], um, we could try the other lens.
+FILLER | end      | So that's the end of the video, [[I guess]].
+NEEDED | verb     | Every time [[I guess]] the exposure, I get it wrong.
+NEEDED | verb     | If [[I guess]] right, we save an hour of rendering.
+
+# ── or whatever ───────────────────────────────────────────────────────────────
+FILLER | end      | You can post it to your channel [[or whatever]], it doesn't matter.
+FILLER | end      | Just grab a coffee [[or whatever]] while it renders.
+FILLER | end      | He said it was too long [[or whatever]], so I trimmed it.
+NEEDED | choice   | Choose blue, green, [[or whatever]] color matches your brand.
+NEEDED | choice   | Use this preset [[or whatever]] one you normally start with.
+
+# ── or something ──────────────────────────────────────────────────────────────
+FILLER | end      | It was about fifty dollars [[or something]] when I bought it.
+FILLER | end      | I think the file got corrupted [[or something]] during the transfer.
+FILLER | end      | Maybe add some music [[or something]] to the intro.
+NEEDED | choice   | Do you want the basic plan [[or something]] with more storage?
+NEEDED | choice   | Is it a bug, [[or something]] I did wrong in the settings?
+
+# ── and stuff ─────────────────────────────────────────────────────────────────
+FILLER | end      | We talked about framing and lighting [[and stuff]] for an hour.
+FILLER | end      | It comes with a case and cables [[and stuff]].
+NEEDED | verb     | Roll the cables up [[and stuff]] them into the side pocket.
+NEEDED | verb     | Grab the foam [[and stuff]] it behind the panel.
+
+# ── to be honest ──────────────────────────────────────────────────────────────
+FILLER | start    | [[To be honest]], I haven't used it since I bought it.
+FILLER | mid      | It's not my favorite, [[to be honest]], but it works.
+NEEDED | verb     | I need you [[to be honest]] about how the video looks.
+NEEDED | verb     | It's hard [[to be honest]] in a sponsored review.
+
+# ── at the end of the day ─────────────────────────────────────────────────────
+FILLER | start    | [[At the end of the day]], it's the story that matters.
+FILLER | start    | But [[at the end of the day]], you know, it's just a camera.
+NEEDED | time     | We back up all the footage [[at the end of the day]].
+NEEDED | time     | Charge the batteries [[at the end of the day]] so they're ready.

@@ -2,3 +2,8 @@ uploads/
 outputs/
 __pycache__/
 *.pyc
+.venv/
+venv/
+server/sequence.db
+.DS_Store
+server/eval/real/
